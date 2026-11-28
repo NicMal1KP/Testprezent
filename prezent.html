@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prezent</title>
+
+<style>
+  :root { --rozowy: #c21f68; }
+
+  body { font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto; padding: 0 16px; background: #fff0f6; color: #333; }
+  h1 { color: var(--rozowy); text-align: center; }
+
+  .box, .prezent { background: white; border-radius: 12px; padding: 14px; }
+  .box { margin-bottom: 16px; }
+
+  label { display: block; padding: 6px 0; cursor: pointer; }
+
+  button { background: var(--rozowy); color: white; border: 0; border-radius: 20px; padding: 12px 24px; font-size: 16px; cursor: pointer; }
+  button:hover { background: #a71955; }
+
+  #wynik { margin-top: 22px; }
+
+  .lista-prezentow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 14px; }
+
+  .prezent { text-align: center; box-shadow: 0 3px 10px #c21f6818; overflow: hidden; }
+  .prezent img { width: 100%; height: 150px; object-fit: contain; }
+  .prezent h3 { font-size: 16px; color: var(--rozowy); margin: 10px 0 6px; }
+  .kategoria-prezentu { font-size: 12px; color: #888; margin: 0; }
+  .cena-prezentu { font-weight: bold; font-size: 17px; margin: 5px 0; }
+
+  /* Rezerwacje */
+  .kupuje { font-size: 13px; margin: 8px 0; color: #555; }
+  .kupuje.zajete { color: #1a7f37; font-weight: bold; }
+  .kupuje.dubel { color: #b42318; }
+  .prezent button { font-size: 14px; padding: 9px 16px; }
+  .prezent button.wycofaj { background: #888; }
+  .prezent button.wycofaj:hover { background: #666; }
+  #moje-imie { font-size: 13px; text-align: center; color: #666; margin-bottom: 14px; }
+  #moje-imie a { color: var(--rozowy); cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+
+<body>
+
+<h1>Co mi kupić?</h1>
+<div id="moje-imie"></div>
+
+<div class="box">
+  <b>1. Jaka kategoria?</b>
+  <label><input type="radio" name="kategoria" value="wszystko"> ✨ Wszystko</label>
+  <label><input type="radio" name="kategoria" value="Paznokcie"> 💅 Rzeczy do paznokci</label>
+  <label><input type="radio" name="kategoria" value="Buty"> 👟 Buty</label>
+  <label><input type="radio" name="kategoria" value="Ciuchy"> 👚 Ciuchy</label>
+  <label><input type="radio" name="kategoria" value="Inne"> 📂 Inne</label>
+</div>
+
+<div class="box">
+  <b>2. Ile chcesz wydać?</b>
+  <label><input type="radio" name="cena" value="0-50"> Do 50 zł</label>
+  <label><input type="radio" name="cena" value="0-100"> Do 100 zł</label>
+  <label><input type="radio" name="cena" value="0-200"> Do 200 zł</label>
+  <label><input type="radio" name="cena" value="0-500"> Do 500 zł</label>
+  <label><input type="radio" name="cena" value="0-100000"> Bez limitu</label>
+</div>
+
+<div class="box">
+  <b>3. Jak posortować?</b>
+  <label><input type="radio" name="sort" value="" checked> 🗃 Kategoriami</label>
+  <label><input type="radio" name="sort" value="rosnaco"> 🪙 Od najtańszych</label>
+  <label><input type="radio" name="sort" value="malejaco"> 💸 Od najdroższych</label>
+</div>
+
+<button onclick="pokaz()">Pokaż pomysły</button>
+
+<div id="wynik"></div>
+
+<script type="module">
+// =====================================================
+// 1. FIREBASE: wklej tu swoją konfigurację z konsoli Firebase
+//    (Ustawienia projektu -> Twoje aplikacje -> Aplikacja internetowa)
+// =====================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot, collection, arrayUnion, arrayRemove }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC0ZzKm8LFFZL_O4XA7Iiaj9u2qo_HmiIA",
+  authDomain: "test-a44e0.firebaseapp.com",
+  projectId: "test-a44e0",
+  storageBucket: "test-a44e0.firebasestorage.app",
+  messagingSenderId: "1000490462563",
+  appId: "1:1000490462563:web:1794aab0e5c141884bf756",
+  measurementId: "G-QVTT1DQKL8"
+};
+
+var db = null;
+try {
+  db = getFirestore(initializeApp(firebaseConfig));
+} catch (e) {
+  console.error("Firebase nie wystartował:", e);
+}
+
+// =====================================================
+// 2. ZDJĘCIA (PNG)
+// =====================================================
+var FOLDER_ZDJEC = "zdjecia/";
+
+var prezenty = [
+  // Paznokcie
+{ nazwa: "Clavier Pochłaniacz Pyłu Al V8400 Powder Pink", cena: 159, kategoria: "Paznokcie", zdjecie: "Pochłaniacz.png" },
+//{ nazwa: "Clavier Lampa UV/LED LumiSense 3.0 268W White", cena: 119, kategoria: "Paznokcie", zdjecie: "Lampa.png" },
+//{ nazwa: "Clavier Frezarka FX 600 Rose Gold 65W", cena: 119.99, kategoria: "Paznokcie", zdjecie: "Frezarka.png" },
+{ nazwa: "AlleLac Podpórka do Manicure Różowo-Srebrna", cena: 69.99, kategoria: "Paznokcie", zdjecie: "Podpórka.png" },
+{ nazwa: "MOYCI Non-Sticky Builder Gel Clear 30g", cena: 64.99, kategoria: "Paznokcie", zdjecie: "Builder.png" },
+{ nazwa: "MOYCI Dual formy 280szt", cena: 59.99, kategoria: "Paznokcie", zdjecie: "Dual.png" },
+{ nazwa: "Claresa Żel Budujący Hard&Easy Panna Cotta 45 g", cena: 49.99, kategoria: "Paznokcie", zdjecie: "ŻelBudujący.png" },
+{ nazwa: "Neonail Cążki do Skórek 5mm", cena: 44.99, kategoria: "Paznokcie", zdjecie: "Cążki.png" },
+{ nazwa: "Semilac Top Matte Total No Wipe 7ml", cena: 39.99, kategoria: "Paznokcie", zdjecie: "Top.png" },
+{ nazwa: "Semilac Top No Wipe 7ml", cena: 39.99, kategoria: "Paznokcie", zdjecie: "Top.png" },
+{ nazwa: "Lampa Punktowa do Paznokci UV/LED 1.6W Różowa", cena: 34.99, kategoria: "Paznokcie", zdjecie: "Lampka.png" },
+{ nazwa: "Palu Baza Maxi 11g", cena: 32, kategoria: "Paznokcie", zdjecie: "Baza11g.png" },
+{ nazwa: "Molly Nails Aqua Blooming Gel 10g Żel do Zdobień Paznokci", cena: 29.99, kategoria: "Paznokcie", zdjecie: "Blooming.png" },
+{ nazwa: "Boska Nails Black Picassini Paint Gel 5ml", cena: 29.99, kategoria: "Paznokcie", zdjecie: "ŻelB.png" },
+{ nazwa: "Boska Nails White Picassini Paint Gel 5ml", cena: 29.99, kategoria: "Paznokcie", zdjecie: "ŻelW.png" },
+{ nazwa: "Makear Pyłek w Płynie Bright Prism BP01 5 ml", cena: 29.99, kategoria: "Paznokcie", zdjecie: "BP01.png" },
+{ nazwa: "Makear Pyłek w Płynie Chrome Silver BC01 5ml", cena: 29.99, kategoria: "Paznokcie", zdjecie: "BC01.png" },
+{ nazwa: "Staleks Kopytko do Manicure Expert 30 Type 6", cena: 28.99, kategoria: "Paznokcie", zdjecie: "Kopytko.png" },
+{ nazwa: "Semilac Szablony Do Przedłużania Shaper Slim 100szt", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Szablony.png" },
+{ nazwa: "Lakier hybrydowy Boska Nails 301 White Angel", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Lakier301.png" },
+{ nazwa: "Lakier hybrydowy Boska Nails 302 Black Hell", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Lakier302.png" },
+{ nazwa: "Lakier hybrydowy Boska Nails 326 Divine Red Ferry", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Lakier326.png" },
+{ nazwa: "Lakier hybrydowy Boska Nails 327 Argentinian Wine", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Lakier327.png" },
+{ nazwa: "Lakier hybrydowy Boska Nails 307 Red Secret", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Lakier307.png" },
+{ nazwa: "Lakier hybrydowy Boska Nails 335 Pink Island", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Lakier335.png" },
+{ nazwa: "Lakier hybrydowy Boska Nails 336 Pink Pillow", cena: 19.99, kategoria: "Paznokcie", zdjecie: "Lakier336.png" },
+{ nazwa: "Boska Nails Nail Primer Bezkwasowy Bonder 15ml", cena: 15.99, kategoria: "Paznokcie", zdjecie: "Primer.png" },
+{ nazwa: "Molly Nails Pyłek do Paznokci Efekt Lustra 6 Kolorów Nr 8", cena: 14.99, kategoria: "Paznokcie", zdjecie: "Pyłki.png" },
+{ nazwa: "Boska Nails Nail Prep Dehydrator 15ml", cena: 13.99, kategoria: "Paznokcie", zdjecie: "Dehydrator.png" },
+{ nazwa: "Clavier Waciki Bezpyłowe Perforowane w Pudełku 200 szt Różowe", cena: 8.99, kategoria: "Paznokcie", zdjecie: "Waciki.png" },
+{ nazwa: "Clavier Drewniane Patyczki do Skórek 100 szt", cena: 7.99, kategoria: "Paznokcie", zdjecie: "Patyczki.png" },
+{ nazwa: "Wzornik Ballerina na Kole Transparentny 50 szt", cena: 5.99, kategoria: "Paznokcie", zdjecie: "Wzornik.png" },
+
+  // Buty
+  { nazwa: "JUICY COUTURE Czółenka na słupku", cena: 300, kategoria: "Buty", zdjecie: "JC.png" },
+  { nazwa: "DC SHOES COURT GRAFFIK", cena: 249.99, kategoria: "Buty", zdjecie: "DC.png" },
+  // Ciuchy
+  { nazwa: "Szara bluza z kapturem i motywem gwiazd", cena: 149.99, kategoria: "Ciuchy", zdjecie: "Bluza.png" },
+  { nazwa: "Szare spodnie dresowe z napisem w kratę", cena: 149.99, kategoria: "Ciuchy", zdjecie: "Dresy.png" },
+
+  // Inne
+  { nazwa: "Etui z klapką Dux Ducis Magi do Galaxy Tab S10 FE / S10 Lite / S9 / S9 FE, przezroczysto-różowe", cena: 69, kategoria: "Inne", zdjecie: "Etui.png" },
+  { nazwa: "Voucher podarunkowy na kolczyki Piercing Spot (Cena dowolna)", cena: 0, kategoria: "Inne", zdjecie: "Voucher.png" },
+];
+
+// =====================================================
+// 3. REZERWACJE (kto co kupuje)
+// =====================================================
+var kupujacy = {};   // { "id-prezentu": ["Ania", "Kasia"] }
+
+// Imię osoby korzystającej ze strony zapamiętane w jej przeglądarce
+function mojeImie() {
+  try { return localStorage.getItem("moje-imie") || ""; } catch (e) { return ""; }
+}
+function ustawImie(imie) {
+  try { localStorage.setItem("moje-imie", imie); } catch (e) {}
+}
+function zapytajOImie() {
+  var imie = (prompt("Jak masz na imię? (to imię zobaczą inni)") || "").trim();
+  if (imie) ustawImie(imie);
+  return imie;
+}
+
+// Bezpieczne ID dokumentu w bazie (bez ukośników itp.)
+function idPrezentu(p) {
+  return p.nazwa.replace(/[^a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]+/g, "-").slice(0, 200);
+}
+
+// Zabezpieczenie przed wstawieniem znaków HTML
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function pokazImie() {
+  var el = document.getElementById("moje-imie");
+  var imie = mojeImie();
+  el.innerHTML = imie
+    ? `Jesteś jako: <b>${esc(imie)}</b> (<a id="zmien-imie">zmień</a>)`
+    : "";
+  var a = document.getElementById("zmien-imie");
+  if (a) a.onclick = () => { if (zapytajOImie()) { pokazImie(); odswiez(); } };
+}
+
+// Zapisuje lub wycofuje rezerwację
+async function przelacz(id) {
+  if (!db) { alert("Baza danych nie jest połączona (sprawdź firebaseConfig)."); return; }
+  var imie = mojeImie() || zapytajOImie();
+  if (!imie) return;
+  pokazImie();
+
+  var juz = (kupujacy[id] || []).includes(imie);
+  try {
+    await setDoc(
+      doc(db, "rezerwacje", id),
+      { osoby: juz ? arrayRemove(imie) : arrayUnion(imie) },
+      { merge: true }
+    );
+  } catch (e) {
+    console.error(e);
+    alert("Nie udało się zapisać. Sprawdź połączenie lub reguły bazy.");
+  }
+}
+
+// Nasłuchuje zmian na żywo: gdy ktoś coś zaznaczy, wszyscy od razu widzą
+if (db) {
+  onSnapshot(collection(db, "rezerwacje"), snap => {
+    kupujacy = {};
+    snap.forEach(d => kupujacy[d.id] = d.data().osoby || []);
+    odswiez();
+  }, err => console.error("Błąd odczytu rezerwacji:", err));
+}
+
+// Odświeża listę, tylko jeśli już została wyświetlona
+function odswiez() {
+  if (document.querySelector("#wynik .prezent") || document.querySelector("#wynik .lista-prezentow")) pokaz();
+}
+
+// =====================================================
+// 4. WYŚWIETLANIE
+// =====================================================
+function sciezkaZdjecia(plik) {
+  return plik.startsWith("http") ? plik : FOLDER_ZDJEC + plik;
+}
+
+function pokaz() {
+  var k = document.querySelector('input[name="kategoria"]:checked');
+  var c = document.querySelector('input[name="cena"]:checked');
+  var wynik = document.getElementById("wynik");
+
+  if (!k || !c) {
+    wynik.innerHTML = "<p>Zaznacz kategorię i cenę.</p>";
+    return;
+  }
+
+  var [od, do_] = c.value.split("-").map(Number);
+  var sort = document.querySelector('input[name="sort"]:checked').value;
+
+  var pasuja = prezenty.filter(p =>
+    (k.value === "wszystko" || p.kategoria === k.value) &&
+    p.cena >= od && p.cena < do_
+  );
+
+  if (sort === "rosnaco")  pasuja.sort((a, b) => a.cena - b.cena);
+  if (sort === "malejaco") pasuja.sort((a, b) => b.cena - a.cena);
+
+  var imie = mojeImie();
+
+  var kafelki = pasuja.map(p => {
+    var id = idPrezentu(p);
+    var osoby = kupujacy[id] || [];
+    var jaKupuje = imie && osoby.includes(imie);
+
+    var napis = osoby.length === 0
+      ? "Nikt jeszcze nie wybrał"
+      : "✅ Kupuje: " + osoby.map(esc).join(", ");
+    var klasa = osoby.length === 0 ? "" : (osoby.length > 1 ? "zajete dubel" : "zajete");
+    var ostrzezenie = osoby.length > 1 ? "<br>⚠️ Kilka osób wybrało to samo!" : "";
+
+    return `
+    <div class="prezent">
+      ${p.zdjecie ? `<img src="${esc(sciezkaZdjecia(p.zdjecie))}" alt="${esc(p.nazwa)}" loading="lazy" onerror="this.remove()">` : ""}
+      <h3>${esc(p.nazwa)}</h3>
+      <p class="kategoria-prezentu">${esc(p.kategoria)}</p>
+      <p class="cena-prezentu">${p.cena} zł</p>
+      <p class="kupuje ${klasa}">${napis}${ostrzezenie}</p>
+      <button class="${jaKupuje ? "wycofaj" : ""}" data-id="${esc(id)}">${jaKupuje ? "Wycofaj się" : "Ja to kupuję 🎁"}</button>
+    </div>`;
+  }).join("");
+
+  wynik.innerHTML = "<h2>Lista prezentów</h2>" + (pasuja.length
+    ? `<div class="lista-prezentow">${kafelki}</div>`
+    : "<p>Nic nie ma w tej kategorii i cenie. Spróbuj zmienić cenę albo kategorię.</p>");
+}
+
+// Jedno kliknięcie obsługuje wszystkie przyciski "Ja to kupuję"
+document.getElementById("wynik").addEventListener("click", e => {
+  var btn = e.target.closest("button[data-id]");
+  if (btn) przelacz(btn.dataset.id);
+});
+
+// Skrypt jest modułem, więc funkcję trzeba udostępnić przyciskowi onclick
+window.pokaz = pokaz;
+pokazImie();
+</script>
+
+</body>
+</html>
